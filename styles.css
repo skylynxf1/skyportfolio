@@ -62,7 +62,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 .sky-nav__mark { font-family: var(--serif-display); font-size: 27px; letter-spacing: -0.01em; color: var(--ink); }
 .sky-nav__mark .dot { color: var(--peach-glow); }
-.sky-nav__links { display: flex; gap: 30px; }
+.sky-nav__links { display: flex; gap: 30px; position: absolute; left: 50%; transform: translateX(-50%); }
 .sky-nav__links a { font-size: 14.5px; font-weight: 500; color: var(--ink-2); transition: color .4s; }
 .sky-nav__links a:hover { color: var(--ink); }
 .sky-nav__cta {
