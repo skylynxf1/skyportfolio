@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="64" viewBox="0 0 200 64" fill="none">
+  <defs>
+    <linearGradient id="skyGrad" x1="0" y1="0" x2="200" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6E5CA0"></stop>
+      <stop offset="0.5" stop-color="#8EAAD8"></stop>
+      <stop offset="1" stop-color="#E8AEC2"></stop>
+    </linearGradient>
+  </defs>
+  <text x="0" y="48" font-family="Instrument Serif, Georgia, serif" font-size="52" fill="url(#skyGrad)" letter-spacing="-1">Sky</text>
+  <circle cx="120" cy="14" r="5" fill="#F2C6B0"></circle>
+</svg>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sky — AI-native product builder</title>
+<link rel="stylesheet" href="./colors_and_type.css">
+<link rel="stylesheet" href="styles.css">
+<template id="__bundler_thumbnail">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#A9C2E8"/><stop offset="0.5" stop-color="#CFC6EA"/><stop offset="1" stop-color="#F7DCE5"/>
+    </linearGradient></defs>
+    <rect width="100" height="100" fill="url(#g)"/>
+    <text x="50" y="62" font-family="Georgia,serif" font-size="34" fill="#2B2740" text-anchor="middle">Sky</text>
+  </svg>
+</template>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<script type="text/babel" src="tweaks-panel.jsx"></script>
+<script type="text/babel" src="Cursor.jsx"></script>
+<script type="text/babel" src="Hero.jsx"></script>
+<script type="text/babel" src="Projects.jsx"></script>
+<script type="text/babel" src="Sections.jsx"></script>
+
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+  "customCursor": true,
+  "magnetism": 1.8,
+  "cursorColor": "#6E5CA0",
+  "heroTitleScale": 0.95,
+  "entranceAnim": true,
+  "filmGrain": true
+}/*EDITMODE-END*/;
+
+function App() {
+  const scrollRef = useRef(null);
+  const [scrollY, setScrollY] = useState(0);
+  const [t, setTweak] = useTweaks(TWEAK_DEFAULTS);
+
+  // entrance reveal — synchronous initial pass (no rAF dependency) + viewport IO
+  useEffect(() => {
+    const root = scrollRef.current;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || !t.entranceAnim) {
+      // everything visible, no entrance animation
+      root.classList.remove('js-anim');
+      root.querySelectorAll('.reveal').forEach((el) => el.classList.add('is-in'));
+      return;
+    }
+    root.classList.add('js-anim');
+    const markIn = (el) => {
+      el.classList.add('is-in');
+      // once the entrance animation finishes, drop it — a lingering animated
+      // transform (fill:both) keeps the element a compositing layer, which makes
+      // descendant backdrop-filter glass paint a visible bounding box.
+      el.addEventListener('animationend', () => { el.style.animation = 'none'; }, { once: true });
+    };
+    const vh = window.innerHeight;
+    // reveal anything already in view immediately
+    root.querySelectorAll('.reveal').forEach((el) => {
+      if (el.getBoundingClientRect().top < vh * 0.96) markIn(el);
+    });
+    // viewport-rooted observer handles the rest as they scroll in (reliable)
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => { if (e.isIntersecting) markIn(e.target); });
+    }, { threshold: 0.12 });
+    root.querySelectorAll('.reveal:not(.is-in)').forEach((el) => io.observe(el));
+    // ultimate fallback: if the animation timeline is frozen (backgrounded /
+    // non-painting tab), entrance animations can't run — drop hiding entirely.
+    const tA = document.timeline.currentTime || 0;
+    const freezeCheck = setTimeout(() => {
+      if ((document.timeline.currentTime || 0) - tA < 1) {
+        root.classList.remove('js-anim');
+        root.querySelectorAll('.reveal').forEach((el) => el.classList.add('is-in'));
+      }
+    }, 900);
+    return () => { io.disconnect(); clearTimeout(freezeCheck); };
+  }, [t.entranceAnim]);
+
+  // scroll tracking for parallax (rAF-coalesced, self-healing)
+  useEffect(() => {
+    const root = scrollRef.current;
+    let raf = 0;
+    const onScroll = () => {
+      // coalesce to one update per frame without a sticky flag: a dropped
+      // rAF can never permanently freeze updates because we cancel+reschedule.
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => { raf = 0; setScrollY(root.scrollTop); });
+      // also update immediately so state can't lag behind a throttled rAF
+      setScrollY(root.scrollTop);
+    };
+    root.addEventListener('scroll', onScroll, { passive: true });
+    return () => { root.removeEventListener('scroll', onScroll); if (raf) cancelAnimationFrame(raf); };
+  }, []);
+
+  // apply CSS-var tweaks to the scroll root
+  useEffect(() => {
+    const root = scrollRef.current;
+    root.style.setProperty('--cursor-color', t.cursorColor);
+    root.style.setProperty('--hero-title-scale', t.heroTitleScale);
+    root.classList.toggle('no-grain', !t.filmGrain);
+  }, [t.cursorColor, t.heroTitleScale, t.filmGrain]);
+
+  return (
+    <div className="sky-scroll" ref={scrollRef}>
+      <GlobalCursor enabled={t.customCursor} magnetism={t.magnetism} />
+      <GlassNav scrollY={scrollY} />
+      <Hero scrollY={scrollY} />
+      <SideRail />
+      <ProjectShowcase />
+      <HackathonBanner />
+      <ProductExploration />
+      <Education />
+      <About />
+      <CTAFooter />
+
+      <TweaksPanel title="Tweaks">
+        <TweakSection label="Cursor">
+          <TweakToggle label="Custom cursor" value={t.customCursor}
+            onChange={(v) => setTweak('customCursor', v)} />
+          <TweakSlider label="Magnetism" min={0.4} max={1.8} step={0.1}
+            value={t.magnetism} onChange={(v) => setTweak('magnetism', v)} />
+          <TweakColor label="Cursor color" value={t.cursorColor}
+            options={['#6E5CA0', '#5677B1', '#E8AEC2', '#2B2740']}
+            onChange={(v) => setTweak('cursorColor', v)} />
+        </TweakSection>
+        <TweakSection label="Atmosphere">
+          <TweakSlider label="Hero title size" min={0.8} max={1.3} step={0.05}
+            value={t.heroTitleScale} onChange={(v) => setTweak('heroTitleScale', v)} />
+          <TweakToggle label="Entrance animation" value={t.entranceAnim}
+            onChange={(v) => setTweak('entranceAnim', v)} />
+          <TweakToggle label="Film grain" value={t.filmGrain}
+            onChange={(v) => setTweak('filmGrain', v)} />
+        </TweakSection>
+      </TweaksPanel>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
